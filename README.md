@@ -58,7 +58,7 @@ The main thermostat entity with:
 | Coil Temperature | Heat pump coil temperature (°F) — `GEN15` register |
 | Pool Setpoint | Current pool target temperature or "Off" |
 | Spa Setpoint | Current spa target temperature or "Off" |
-| System Mode | Off / Pool Heat / Spa Heat |
+| System Mode | Off / Pool Heat / Pool Heat/Cool / Spa Heat |
 | Fault Status | No Fault, No Flow, or fault code |
 | Defrost Mode | Air Defrost or Reverse Cycle |
 | Last Online | Timestamp of last communication |
@@ -93,7 +93,7 @@ This integration communicates with the ICM Controls cloud API at `captouchwifi.c
 
 | API Field | Compass App Setting | Description |
 |-----------|-------------------|-------------|
-| `MD` | #1 System Mode | 0=Off, 1=Pool Heat, 4=Spa Heat |
+| `MD` | #1 System Mode | 0=Off, 1=Pool Heat, 3=Pool Heat/Cool (while DF2 is on), 4=Spa Heat |
 | `LKO` | #2 Lock | 0=Unlocked, 1=Locked |
 | `CHGF` | #3 Fault Conditions | 0=No Fault, 8=No Flow |
 | `GEN15` | #4 Coil Temperature | Read-only sensor (°F) |

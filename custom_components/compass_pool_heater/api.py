@@ -16,6 +16,7 @@ from .const import (
     API_URL,
     MODE_OFF,
     MODE_POOL,
+    MODE_POOL_HEAT_COOL,
     MODE_SPA,
     SET_BLOCK_LENGTH,
     SET_BLOCK_START_ADDRESS,
@@ -48,7 +49,7 @@ class HeaterState:
 
     # Core status
     online: bool
-    mode: int  # 0=off, 1=pool, 4=spa
+    mode: int  # 0=off, 1=pool heat, 3=pool heat/cool, 4=spa
     pool_setpoint: int  # 0=off, 50-104°F
     spa_setpoint: int  # 0=off, 50-104°F
     current_temp: int  # RMT - water temperature °F
@@ -233,9 +234,11 @@ class CompassApi:
         """Send a control command to the heater.
 
         Setpoints: 0=Off, or 50-104°F.
-        Mode: 0=Off, 1=Pool Heat, 4=Spa Heat.
+        Mode: 0=Off, 1=Pool Heat, 3=Pool Heat/Cool, 4=Spa Heat.
+        The heater reports 3 while "Pool Heat/Cool" (DF2) is on; it is accepted so setpoint
+        writes in that mode send the current mode back unchanged.
         """
-        if mode not in (MODE_OFF, MODE_POOL, MODE_SPA):
+        if mode not in (MODE_OFF, MODE_POOL, MODE_POOL_HEAT_COOL, MODE_SPA):
             raise ValueError(f"Invalid mode: {mode}")
 
         data = [pool_setpoint, spa_setpoint, 0, 0, 0, 0, mode]

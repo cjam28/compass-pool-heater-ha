@@ -20,7 +20,7 @@ from .api import HeaterState
 from .const import CONF_THERMOSTAT_KEY, DOMAIN, FAULT_CODES, FAULT_DESCRIPTIONS
 from .coordinator import CompassCoordinator
 
-MODE_NAMES = {0: "Off", 1: "Pool Heat", 4: "Spa Heat"}
+MODE_NAMES = {0: "Off", 1: "Pool Heat", 3: "Pool Heat/Cool", 4: "Spa Heat"}
 DEFROST_MODE_NAMES = {0: "Reverse Cycle", 1: "Air Defrost"}
 
 

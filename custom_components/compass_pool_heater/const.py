@@ -15,6 +15,7 @@ SET_BLOCK_LENGTH = 7
 
 MODE_OFF = 0
 MODE_POOL = 1
+MODE_POOL_HEAT_COOL = 3  # reported while "Pool Heat/Cool" (DF2) is on
 MODE_SPA = 4
 
 FAULT_CODES: dict[int, str] = {
