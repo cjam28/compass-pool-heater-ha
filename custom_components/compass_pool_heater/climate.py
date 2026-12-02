@@ -41,7 +41,7 @@ class CompassPoolHeaterClimate(CoordinatorEntity[CompassCoordinator], ClimateEnt
 
     _attr_has_entity_name = True
     _attr_name = None
-    _attr_temperature_unit = UnitOfTemperature.FAHRENHEIT
+    _attr_native_temperature_unit = UnitOfTemperature.FAHRENHEIT
     _attr_supported_features = (
         ClimateEntityFeature.TARGET_TEMPERATURE | ClimateEntityFeature.PRESET_MODE
     )
@@ -106,11 +106,11 @@ class CompassPoolHeaterClimate(CoordinatorEntity[CompassCoordinator], ClimateEnt
         return PRESET_POOL
 
     @property
-    def current_temperature(self) -> float | None:
+    def native_current_temperature(self) -> float | None:
         return self._state.current_temp if self._state else None
 
     @property
-    def target_temperature(self) -> float | None:
+    def native_target_temperature(self) -> float | None:
         if self._state is None:
             return None
         sp = self._active_setpoint
