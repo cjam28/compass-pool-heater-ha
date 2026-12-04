@@ -18,7 +18,15 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import CompassApi, CompassApiError, HeaterState
-from .const import CONF_THERMOSTAT_KEY, DOMAIN, FAULT_CODES, MODE_OFF, MODE_POOL, MODE_SPA
+from .const import (
+    CONF_THERMOSTAT_KEY,
+    DOMAIN,
+    FAULT_CODES,
+    MODE_OFF,
+    MODE_POOL,
+    MODE_POOL_HEAT_COOL,
+    MODE_SPA,
+)
 from .coordinator import CompassCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -95,8 +103,17 @@ class CompassPoolHeaterClimate(CoordinatorEntity[CompassCoordinator], ClimateEnt
         sp = self._active_setpoint
         if sp == 0:
             return HVACAction.OFF
-        if self._state.current_temp < sp:
+        s = self._state
+        if s.compressor_running is None:
+            # Unit does not report run status: estimate from water temperature vs setpoint.
+            return HVACAction.HEATING if s.current_temp < sp else HVACAction.IDLE
+        if s.compressor_running:
+            if s.mode == MODE_POOL_HEAT_COOL and s.current_temp > sp:
+                return HVACAction.COOLING
             return HVACAction.HEATING
+        if s.call_for_heat:
+            # Wants to run but the compressor is not on yet (start delay, or held off by a fault such as No Flow).
+            return HVACAction.PREHEATING
         return HVACAction.IDLE
 
     @property
@@ -140,6 +157,9 @@ class CompassPoolHeaterClimate(CoordinatorEntity[CompassCoordinator], ClimateEnt
             "fault": fault_text,
             "fault_active": s.fault_code != 0,
             "last_online": s.last_online,
+            "compressor_running": s.compressor_running,
+            "call_for_heat": s.call_for_heat,
+            "start_delay": s.start_delay,
             "thermostat_key": self._key,
         }
 
@@ -156,6 +176,8 @@ class CompassPoolHeaterClimate(CoordinatorEntity[CompassCoordinator], ClimateEnt
         final_pool = pool_sp if pool_sp is not None else self._state.pool_setpoint
         final_spa = spa_sp if spa_sp is not None else self._state.spa_setpoint
         final_mode = mode if mode is not None else self._state.mode
+        if self.coordinator.heat_only and final_mode == MODE_POOL_HEAT_COOL:
+            final_mode = MODE_POOL
 
         try:
             await self._api.set_state(
@@ -167,6 +189,8 @@ class CompassPoolHeaterClimate(CoordinatorEntity[CompassCoordinator], ClimateEnt
             _LOGGER.error("Failed to send command: %s", err)
             return
 
+        # Show the written values until the cloud confirms them (it returns the old ones for a few seconds).
+        self.coordinator.expect(pool_setpoint=final_pool, spa_setpoint=final_spa, mode=final_mode)
         await self.coordinator.async_refresh_after_command()
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:

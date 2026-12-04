@@ -30,3 +30,6 @@ FAULT_DESCRIPTIONS = [
     "Low Pressure Switch",
     "High Pressure Switch",
 ]
+
+# Options
+CONF_HEAT_ONLY = "heat_only"  # unit has no reversing valve: hide and block Pool Cool / Pool Heat/Cool

@@ -8,7 +8,8 @@ A Home Assistant custom integration for **Gulfstream**, **Aqua Comfort**, **Buil
 
 | Platform | Entities |
 |----------|----------|
-| **Climate** | Full thermostat control — Off / Pool Heat / Spa Heat, target temperature (50-104°F or Off) |
+| **Climate** | Full thermostat control — Off / Pool Heat / Spa Heat, target temperature (50-104°F or Off), real running status |
+| **Binary sensors** | Compressor (running), Call for Heat |
 | **Sensors** | Water Temperature, Coil Temperature, Pool Setpoint, Spa Setpoint, System Mode, Fault Status, Defrost Mode, Last Online |
 | **Switches** | Vacation Hold, Pool Cool, Pool Heat/Cool, Defrost Mode (Air/Reverse Cycle), Panel Lock |
 | **Numbers** | Pool Heat/Cool Deadband (2-8°F), Defrost End Temperature (42-50°F), Sensor Calibration (-10 to +10°F), Spa Timer Hours (0-20), Spa Timer Minutes (0/15/30/45) |
@@ -49,6 +50,26 @@ The main thermostat entity with:
 - **HVAC Modes**: Off, Heat
 - **Presets**: Pool, Spa
 - **Temperature range**: 50-104°F (setpoint of 0 = Off)
+- **Action** (`hvac_action`): read from the unit, not guessed. `heating` only while the compressor runs, `preheating` while the heater wants to run but the compressor is not on yet (start delay of about 3 minutes, or held off by a fault such as No Flow), `idle` otherwise. Units that do not report run status fall back to "water below setpoint = heating".
+- **Attributes**: `compressor_running`, `call_for_heat`, `start_delay`
+
+After you change a setpoint or mode, the new value is shown at once and held until the cloud confirms it (up to 90 seconds). The cloud keeps returning the old value for a few seconds after a write; without the hold the value would jump back and forth.
+
+### Binary Sensors
+
+| Sensor | Description |
+|--------|-------------|
+| Compressor | On while the compressor is running — `RMH` register |
+| Call for Heat | On while the heater wants to run — `GEN9` register |
+
+### Heat-only units
+
+Many of these heat pumps cannot cool (no reversing valve), but the panel and the Compass app still offer **Pool Cool** and **Pool Heat/Cool**. On a heat-only unit, Pool Heat/Cool makes the compressor run whenever the water is *above* the setpoint, which heats the pool further, up to the 104°F limit.
+
+Open the integration's **Configure** dialog and turn on **Heat-only unit** to:
+
+- remove the Pool Cool and Pool Heat/Cool switches and the Heat/Cool deadband from Home Assistant, and
+- turn those settings off again (within about a minute, with a notification) if someone enables them at the panel or in the app.
 
 ### Sensors
 
@@ -109,6 +130,9 @@ This integration communicates with the ICM Controls cloud API at `captouchwifi.c
 | `VH` | Vacation Hold | 0=Off, 1=On |
 | `RSV1` | Pool Setpoint | 0=Off, 50-104 (°F) |
 | `RSV2` | Spa Setpoint | 0=Off, 50-104 (°F) |
+| `GEN9` | — | Call for heat: 16 while the heater wants to run, else 0 *(observed)* |
+| `GEN13` | — | Seconds counted since the call began; back to 0 when the compressor starts *(observed)* |
+| `RMH` | — | Compressor: 128 while running, else 0 *(observed)* |
 
 ## Compatible Hardware
 

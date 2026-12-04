@@ -26,8 +26,10 @@ async def async_setup_entry(
     api: CompassApi = data["api"]
     key = entry.data[CONF_THERMOSTAT_KEY]
 
-    async_add_entities([
+    entities: list[NumberEntity] = [] if coordinator.heat_only else [
         CompassPoolHeatCoolDeadband(coordinator, api, entry, key),
+    ]
+    async_add_entities(entities + [
         CompassDefrostEnd(coordinator, api, entry, key),
         CompassCalibration(coordinator, api, entry, key),
         CompassSpaTimerHours(coordinator, api, entry, key),

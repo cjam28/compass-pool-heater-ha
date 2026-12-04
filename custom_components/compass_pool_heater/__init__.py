@@ -14,15 +14,35 @@ from homeassistant.components.persistent_notification import async_create
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import CompassApi
-from .const import CONF_SCAN_INTERVAL, CONF_THERMOSTAT_KEY, CONF_TOKEN, DEFAULT_SCAN_INTERVAL, DOMAIN
+from .const import (
+    CONF_HEAT_ONLY,
+    CONF_SCAN_INTERVAL,
+    CONF_THERMOSTAT_KEY,
+    CONF_TOKEN,
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
+)
 from .coordinator import CompassCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = [Platform.CLIMATE, Platform.NUMBER, Platform.SENSOR, Platform.SWITCH]
+PLATFORMS = [
+    Platform.BINARY_SENSOR,
+    Platform.CLIMATE,
+    Platform.NUMBER,
+    Platform.SENSOR,
+    Platform.SWITCH,
+]
+
+# Entities that only make sense on a unit that can cool; removed while the Heat-only option is on.
+COOLING_ENTITY_SUFFIXES = {
+    Platform.SWITCH: ("pool_cool", "pool_heat_cool"),
+    Platform.NUMBER: ("pool_heat_cool_deadband",),
+}
 
 BLUEPRINT_FILENAMES = [
     "pump_coordination.yaml",
@@ -78,8 +98,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
 
     scan_interval = entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
-    coordinator = CompassCoordinator(hass, api, scan_interval)
+    heat_only = entry.options.get(CONF_HEAT_ONLY, False)
+    coordinator = CompassCoordinator(hass, api, scan_interval, heat_only=heat_only)
     await coordinator.async_config_entry_first_refresh()
+
+    if heat_only:
+        registry = er.async_get(hass)
+        key = entry.data[CONF_THERMOSTAT_KEY]
+        for platform, suffixes in COOLING_ENTITY_SUFFIXES.items():
+            for suffix in suffixes:
+                entity_id = registry.async_get_entity_id(platform, DOMAIN, f"compass_{key}_{suffix}")
+                if entity_id:
+                    registry.async_remove(entity_id)
 
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN][entry.entry_id] = {
@@ -91,7 +121,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     await hass.async_add_executor_job(_install_blueprints, hass)
 
+    entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
+
     return True
+
+
+async def _async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Options changed (Heat-only): reload so entities are added or removed."""
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

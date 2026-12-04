@@ -77,6 +77,11 @@ class HeaterState:
     vacation_hold: bool = False  # VH
     lock: bool = False  # LKO - #2 Lock
 
+    # Live run status (observed 2026-12 on a Gulfstream unit; None when the unit does not report the field)
+    call_for_heat: bool | None = None  # GEN9 - non-zero (16) while the heater wants to run
+    compressor_running: bool | None = None  # RMH - non-zero (128) while the compressor is on
+    start_delay: int = 0  # GEN13 - seconds counted since the call began, 0 once the compressor starts
+
     raw: dict[str, Any] = field(default_factory=dict)
 
 
@@ -222,6 +227,9 @@ class CompassApi:
             heat_temp_sensitivity=cs.get("HTS", 10),
             vacation_hold=bool(cs.get("VH", 0)),
             lock=bool(cs.get("LKO", 0)),
+            call_for_heat=bool(cs["GEN9"]) if "GEN9" in cs else None,
+            compressor_running=bool(cs["RMH"]) if "RMH" in cs else None,
+            start_delay=cs.get("GEN13", 0),
             raw=cs,
         )
 

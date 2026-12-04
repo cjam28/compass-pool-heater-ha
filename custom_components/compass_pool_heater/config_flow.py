@@ -7,12 +7,14 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import CompassApi, CompassAuthError, CompassApiError, DeviceInfo
 from .const import (
     CONF_EMAIL,
+    CONF_HEAT_ONLY,
     CONF_PASSWORD,
     CONF_SCAN_INTERVAL,
     CONF_THERMOSTAT_KEY,
@@ -36,6 +38,11 @@ class CompassPoolHeaterConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Compass Pool Heater."""
 
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        return CompassOptionsFlow()
 
     def __init__(self) -> None:
         self._token: str = ""
@@ -120,5 +127,26 @@ class CompassPoolHeaterConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="device",
             data_schema=vol.Schema(
                 {vol.Required(CONF_THERMOSTAT_KEY): vol.In(device_options)}
+            ),
+        )
+
+
+class CompassOptionsFlow(OptionsFlow):
+    """Options: Heat-only unit."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(data=user_input)
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_HEAT_ONLY,
+                        default=self.config_entry.options.get(CONF_HEAT_ONLY, False),
+                    ): bool
+                }
             ),
         )

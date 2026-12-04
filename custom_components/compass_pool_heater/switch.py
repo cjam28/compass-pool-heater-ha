@@ -25,7 +25,7 @@ async def async_setup_entry(
     api: CompassApi = data["api"]
     key = entry.data[CONF_THERMOSTAT_KEY]
 
-    async_add_entities([
+    entities: list[SwitchEntity] = [
         CompassFieldSwitch(
             coordinator, api, entry, key,
             field="VH", attr="vacation_hold",
@@ -33,23 +33,28 @@ async def async_setup_entry(
             icon_on="mdi:beach", icon_off="mdi:beach",
             unique_suffix="vacation_hold",
         ),
-        CompassFieldSwitch(
-            coordinator, api, entry, key,
-            field="DF1", attr="pool_cool",
-            name="Pool Cool",
-            icon_on="mdi:snowflake", icon_off="mdi:snowflake-off",
-            unique_suffix="pool_cool",
-        ),
-        CompassFieldSwitch(
-            coordinator, api, entry, key,
-            field="DF2", attr="pool_heat_cool",
-            name="Pool Heat/Cool",
-            icon_on="mdi:sun-snowflake-variant", icon_off="mdi:sun-snowflake-variant",
-            unique_suffix="pool_heat_cool",
-        ),
         CompassDefrostModeSwitch(coordinator, api, entry, key),
         CompassLockSwitch(coordinator, api, entry, key),
-    ])
+    ]
+    if not coordinator.heat_only:
+        # Heat-only units have no cooling: these two are not offered at all (see the Heat-only option).
+        entities += [
+            CompassFieldSwitch(
+                coordinator, api, entry, key,
+                field="DF1", attr="pool_cool",
+                name="Pool Cool",
+                icon_on="mdi:snowflake", icon_off="mdi:snowflake-off",
+                unique_suffix="pool_cool",
+            ),
+            CompassFieldSwitch(
+                coordinator, api, entry, key,
+                field="DF2", attr="pool_heat_cool",
+                name="Pool Heat/Cool",
+                icon_on="mdi:sun-snowflake-variant", icon_off="mdi:sun-snowflake-variant",
+                unique_suffix="pool_heat_cool",
+            ),
+        ]
+    async_add_entities(entities)
 
 
 class CompassFieldSwitch(CoordinatorEntity[CompassCoordinator], SwitchEntity):
@@ -106,10 +111,12 @@ class CompassFieldSwitch(CoordinatorEntity[CompassCoordinator], SwitchEntity):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         await self._api.set_fields({self._field: 1})
+        self.coordinator.expect(**{self._attr_name_str: True})
         await self.coordinator.async_refresh_after_command()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._api.set_fields({self._field: 0})
+        self.coordinator.expect(**{self._attr_name_str: False})
         await self.coordinator.async_refresh_after_command()
 
 

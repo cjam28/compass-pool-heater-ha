@@ -23,5 +23,19 @@
       "cannot_connect": "Could not connect to the Compass cloud service.",
       "no_devices": "No heaters found on this account."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Compass Pool Heater options",
+        "description": "Turn this on if your heater cannot cool (no reversing valve). On such a unit the Pool Cool and Pool Heat/Cool settings make it heat without stopping.",
+        "data": {
+          "heat_only": "Heat-only unit: hide and block Pool Cool and Pool Heat/Cool"
+        },
+        "data_description": {
+          "heat_only": "Removes the cooling switches and deadband from Home Assistant. If a cooling mode is enabled at the panel or in the Compass app, the integration switches the heater back to Pool Heat."
+        }
+      }
+    }
   }
 }
